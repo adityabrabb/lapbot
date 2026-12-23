@@ -3,3 +3,4 @@
 # `lapbot` command.
 requests>=2.28
 psutil>=5.9
+segno>=1.5

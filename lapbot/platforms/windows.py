@@ -7,6 +7,9 @@ import subprocess
 
 from .base import Platform
 
+# The lowest level an ordinary program may ask for. The default is 0x280.
+CLOSE_ME_LAST = 0x100
+
 
 class _LastInputInfo(ctypes.Structure):
     _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
@@ -42,6 +45,9 @@ class WindowsPlatform(Platform):
             return None
 
     def shutdown(self) -> None:
+        # Windows closes programs one by one, and one with unsaved work can
+        # stop it halfway. Ask to be closed last, to be there to report that.
+        ctypes.windll.kernel32.SetProcessShutdownParameters(CLOSE_ME_LAST, 0)
         # /t 0 because lapbot runs its own cancellable countdown first.
         subprocess.run(
             ["shutdown", "/s", "/t", "0"], check=True, capture_output=True, timeout=20

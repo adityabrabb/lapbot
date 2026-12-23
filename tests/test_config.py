@@ -2,7 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from lapbot.config import Config, ConfigError, load_dotenv, normalise_process
+from lapbot.config import (
+    Config,
+    ConfigError,
+    NotSetUp,
+    load_dotenv,
+    normalise_process,
+)
 
 REQUIRED = {
     "SUPABASE_URL": "https://example.supabase.co",
@@ -13,6 +19,11 @@ REQUIRED = {
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
     for key in (
+        "LAPBOT_TOKEN",
+        "LAPBOT_OWNER",
+        "LAPBOT_NAME",
+        "LAPBOT_PRACTICE",
+        "TELEGRAM_API_URL",
         "SUPABASE_URL",
         "SUPABASE_SERVICE_KEY",
         "SUPABASE_TABLE",
@@ -26,6 +37,41 @@ def clean_env(monkeypatch):
         "LOG_LEVEL",
     ):
         monkeypatch.delenv(key, raising=False)
+
+
+def test_nothing_at_all_means_the_first_run():
+    with pytest.raises(NotSetUp, match="lapbot setup"):
+        Config.from_env()
+
+
+def test_a_bot_and_an_owner_are_enough(monkeypatch):
+    monkeypatch.setenv("LAPBOT_TOKEN", "123:abc")
+    monkeypatch.setenv("LAPBOT_OWNER", "42")
+    config = Config.from_env()
+    assert config.direct
+    assert config.owner_id == 42
+
+
+@pytest.mark.parametrize("owner", ["", "mira", "-5"])
+def test_a_bot_without_an_owner_would_obey_nobody(monkeypatch, owner):
+    monkeypatch.setenv("LAPBOT_TOKEN", "123:abc")
+    monkeypatch.setenv("LAPBOT_OWNER", owner)
+    with pytest.raises(ConfigError, match="no owner"):
+        Config.from_env()
+
+
+@pytest.mark.parametrize(
+    ("value", "practice"), [("1", True), ("0", False), ("", False)]
+)
+def test_practice(monkeypatch, value, practice):
+    monkeypatch.setenv("LAPBOT_PRACTICE", value)
+    assert Config.from_env(need_account=False).practice is practice
+
+
+def test_half_a_relay_names_the_missing_half(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", REQUIRED["SUPABASE_URL"])
+    with pytest.raises(ConfigError, match="missing SUPABASE_SERVICE_KEY"):
+        Config.from_env()
 
 
 def test_missing_credentials_names_both_of_them():

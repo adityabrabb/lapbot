@@ -3,7 +3,7 @@
 
 import sys
 
-from lapbot.agent import main
+from lapbot.cli import main
 
 if __name__ == "__main__":
     sys.exit(main())

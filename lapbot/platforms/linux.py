@@ -34,6 +34,15 @@ from .base import Platform, run
 log = logging.getLogger(__name__)
 
 
+# What the desktop tells programs about itself. A service that starts at login
+# is there before the desktop is, and hears none of this unless it asks.
+SESSION_VARIABLES = frozenset({
+    "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
+    "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "XDG_SESSION_ID",
+    "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "I3SOCK",
+})
+
+
 # --------------------------------------------------------------------------
 # idle backends
 # --------------------------------------------------------------------------
@@ -318,6 +327,29 @@ class LinuxPlatform(Platform):
     def __init__(self) -> None:
         self._idle = _build_idle_backend()
         self._window_backend: str | None = None
+
+    def refresh(self) -> None:
+        """Pick up what the desktop said since we started, and with it perhaps
+        a better way to see how long nobody touched the keyboard."""
+        out = run(["systemctl", "--user", "show-environment"], timeout=2.0) or ""
+        told = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+        news = {
+            name: value
+            for name, value in told.items()
+            if name in SESSION_VARIABLES and name not in os.environ
+        }
+        if news:
+            os.environ.update(news)
+            self._idle = _build_idle_backend()
+
+    def advice(self) -> str | None:
+        if self._idle is not None and self._idle.name != "logind":
+            return None
+        return (
+            "This desktop does not say how long you have been away. To let lapbot "
+            "see that for itself: sudo usermod -aG input $USER, then log out and "
+            "in again."
+        )
 
     def idle_seconds(self) -> float | None:
         if self._idle is None:

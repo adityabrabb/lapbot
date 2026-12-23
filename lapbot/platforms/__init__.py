@@ -2,16 +2,31 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 
 from .base import Platform
+
+log = logging.getLogger(__name__)
 
 
 class UnsupportedPlatform(RuntimeError):
     pass
 
 
-def detect() -> Platform:
+def detect(practice: bool = False) -> Platform:
+    """The platform we are on. In a practice run it cannot power off."""
+    platform = _pick()
+    if practice:
+        platform.shutdown = _pretend
+    return platform
+
+
+def _pretend() -> None:
+    log.warning("practice run: this is where the laptop would power off")
+
+
+def _pick() -> Platform:
     if sys.platform.startswith("linux"):
         from .linux import LinuxPlatform
 

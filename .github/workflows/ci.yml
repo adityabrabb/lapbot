@@ -29,8 +29,44 @@ jobs:
       - name: lint
         run: ruff check .
 
+      # Systemd only looks after somebody who is logged in, and nobody is.
+      - name: let the test user have services
+        if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+
       - name: test
         run: pytest -q
+        env:
+          LAPBOT_TEST_BACKGROUND: "1"
 
-      - name: the agent at least starts
-        run: python -m lapbot --version
+  install:
+    # Installing on a machine that has never seen lapbot. Only the questions are
+    # missing, because nobody is there to answer them. On main the script gets
+    # what everybody gets, and in a pull request what is in the pull request.
+    env:
+      LAPBOT_SOURCE: ${{ github.event_name == 'pull_request' && github.workspace || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install on Linux and macOS
+        if: runner.os != 'Windows'
+        run: cat install.sh | sh
+
+      - name: install on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: Get-Content -Raw install.ps1 | Invoke-Expression
+
+      - name: it runs
+        shell: bash
+        run: |
+          "$HOME/.local/bin/lapbot" --version
+          "$HOME/.local/bin/lapbot" --probe

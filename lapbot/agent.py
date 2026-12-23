@@ -1,19 +1,19 @@
-"""The loop: measure, push, and shut down if asked nicely."""
+"""The relay loop: measure, push to Supabase, and shut down if asked nicely.
+
+For the normal way, without Supabase, see direct.py.
+"""
 
 from __future__ import annotations
 
-import argparse
 import dataclasses
 import logging
-import signal
-import sys
 import threading
 import time
 from typing import Callable
 
 from . import __version__
-from .config import Config, ConfigError, load_dotenv
-from .platforms import Platform, UnsupportedPlatform, detect
+from .config import Config
+from .platforms import Platform
 from .probes import Status, StatusProbe
 from .store import SupabaseStore
 
@@ -129,80 +129,3 @@ class Agent:
             )
         except Exception as exc:  # noqa: BLE001
             log.debug("could not post the goodbye status: %s", exc)
-
-
-# --------------------------------------------------------------------------
-def build(config: Config) -> Agent:
-    platform = detect()
-    return Agent(config, platform, SupabaseStore(config), StatusProbe(config, platform))
-
-
-def _setup_logging(level: str) -> None:
-    logging.basicConfig(
-        level=getattr(logging, level, logging.INFO),
-        format="%(asctime)s %(levelname)-7s %(message)s",
-        datefmt="%H:%M:%S",
-        stream=sys.stdout,
-    )
-
-
-def _probe_only() -> int:
-    """Print what this machine looks like to lapbot, without touching the
-    network. First thing to run when Linux idle detection misbehaves."""
-    platform = detect()
-    print(f"lapbot {__version__}")
-    print(f"platform      : {platform.describe()}")
-    idle = platform.idle_seconds()
-    print(f"idle seconds  : {'unavailable' if idle is None else format(idle, '.1f')}")
-    print(f"foreground    : {platform.foreground_app() or 'unavailable'}")
-
-    try:
-        config = Config.from_env()
-    except ConfigError as exc:
-        print(f"config        : not ready ({exc})")
-        return 1
-
-    probe = StatusProbe(config, platform)
-    time.sleep(1)  # two network samples, otherwise there is no rate to report
-    print(f"status        : {probe.sample().summary()}")
-    return 0
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="lapbot", description="Report this laptop's status to Supabase."
-    )
-    parser.add_argument("--version", action="version", version=f"lapbot {__version__}")
-    parser.add_argument(
-        "--probe",
-        action="store_true",
-        help="print what the platform probes can see, then exit",
-    )
-    parser.add_argument("--once", action="store_true", help="run a single tick and exit")
-    parser.add_argument("--env-file", default=".env", help="defaults to ./.env")
-    args = parser.parse_args(argv)
-
-    load_dotenv(args.env_file)
-
-    try:
-        if args.probe:
-            _setup_logging("INFO")
-            return _probe_only()
-
-        config = Config.from_env()
-        _setup_logging(config.log_level)
-        agent = build(config)
-    except ConfigError as exc:
-        print(f"config error: {exc}", file=sys.stderr)
-        return 2
-    except UnsupportedPlatform as exc:
-        print(exc, file=sys.stderr)
-        return 3
-
-    if args.once:
-        agent.tick()
-        return 0
-
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, agent.request_stop)
-    return agent.run()

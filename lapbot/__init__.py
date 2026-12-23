@@ -1,3 +1,3 @@
-"""lapbot — laptop status agent for Telegram, via Supabase."""
+"""lapbot: check on your laptop and shut it down from Telegram."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

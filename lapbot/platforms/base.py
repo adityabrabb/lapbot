@@ -33,6 +33,13 @@ class Platform:
         """One line naming which backends actually got picked, for the log."""
         return self.name
 
+    def refresh(self) -> None:
+        """Called before each look, for what may have changed since the start."""
+
+    def advice(self) -> str | None:
+        """What the person has to do for everything to work here, if anything."""
+        return None
+
 
 def run(cmd: list[str], timeout: float = 5.0) -> str | None:
     """Run a command, return stdout, or None if it isn't there or it failed.

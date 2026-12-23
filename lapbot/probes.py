@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -14,6 +15,10 @@ RENDERING = "rendering"
 DOWNLOADING = "downloading"
 IDLE = "idle"
 ACTIVE = "active"
+
+# Every Ubuntu runs systemd-resolved. It looks up addresses, and is no sign that
+# somebody is rendering in DaVinci Resolve.
+SYSTEM_PREFIX = "systemd-"
 
 
 def human_duration(seconds: float) -> str:
@@ -88,11 +93,15 @@ def _default_battery() -> tuple[int | None, bool | None]:
 
 
 def _matches(needles: Iterable[str], haystack: Iterable[str]) -> tuple[str, ...]:
-    """Substring match on normalised names, so "chrome" finds chrome.exe,
-    chrome, Google Chrome and chrome_crashpad_handler."""
+    """Match the start of any word in the normalised names, so "chrome" finds
+    chrome.exe, chrome, Google Chrome and chrome_crashpad_handler, but "code"
+    does not find Xcode."""
     normalised = [normalise_process(name) for name in haystack]
+    names = [name for name in normalised if not name.startswith(SYSTEM_PREFIX)]
     return tuple(
-        needle for needle in needles if any(needle in name for name in normalised)
+        needle
+        for needle in needles
+        if any(re.search(rf"(?<![a-z0-9]){re.escape(needle)}", name) for name in names)
     )
 
 

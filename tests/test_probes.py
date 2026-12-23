@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from conftest import FakeClock, FakePlatform
 
-from lapbot.probes import Status, StatusProbe, human_duration, human_rate
+from lapbot.probes import Status, StatusProbe, _matches, human_duration, human_rate
 
 
 def make_probe(cfg, platform, processes=(), *, byte_samples=(0, 0), clock=None):
@@ -85,6 +85,13 @@ def test_counter_reset_does_not_report_a_negative_rate(cfg):
 def test_process_matching_ignores_case_and_the_exe_suffix(cfg):
     probe = make_probe(cfg, FakePlatform(), ["Chrome.exe", "Steam", "python"])
     assert set(probe.sample().tracked) == {"chrome", "steam"}
+
+
+def test_system_services_and_other_programs_are_not_mistaken_for_ours(cfg):
+    """Linux cuts names off after 15 letters, which leaves systemd-resolve."""
+    names = {"systemd-resolve", "systemd-resolved", "Xcode", "opencode"}
+    assert _matches(("resolve", "code"), names) == ()
+    assert _matches(("resolve", "code"), {"Resolve.exe", "Code"}) == ("resolve", "code")
 
 
 def test_summary_reads_like_a_sentence():

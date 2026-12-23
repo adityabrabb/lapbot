@@ -2,11 +2,32 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from lapbot.config import Config
 from lapbot.platforms import Platform
 from lapbot.probes import Status
+from lapbot.telegram import TelegramError
+
+
+@pytest.fixture(autouse=True)
+def own_environment():
+    """Reading a settings file changes the environment. Put it back, or one test
+    would decide how the next one goes."""
+    before = dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(before)
+
+
+@pytest.fixture(autouse=True)
+def own_folder(tmp_path, monkeypatch):
+    """No test may touch the real ~/.lapbot."""
+    folder = tmp_path / "lapbot-home"
+    monkeypatch.setenv("LAPBOT_HOME", str(folder))
+    return folder
 
 
 @pytest.fixture
@@ -61,6 +82,47 @@ class FakeStore:
     def clear_shutdown(self) -> None:
         self.cleared += 1
         self.flag = False
+
+
+class FakeTelegram:
+    """Hands out one prepared batch of messages per question."""
+
+    def __init__(self, now: float = 5_000.0):
+        self.time = now
+        self.batches: list[list[dict] | Exception] = []
+        self.asked: list[tuple[int, int]] = []
+        self.sent: list[str] = []
+        self.deaf = False
+        self._next_id = 100
+
+    def now(self) -> float:
+        return self.time
+
+    def updates(self, offset: int, wait: int) -> list[dict]:
+        self.asked.append((offset, wait))
+        batch = self.batches.pop(0) if self.batches else []
+        if isinstance(batch, Exception):
+            raise batch
+        return batch
+
+    def send(self, chat: int, text: str) -> None:
+        if self.deaf:
+            raise TelegramError("could not reach Telegram (ConnectionError)")
+        self.sent.append(text)
+
+    def message(
+        self, text: str, *, sender: int = 7, kind: str = "private", age: float = 0
+    ) -> dict:
+        self._next_id += 1
+        return {
+            "update_id": self._next_id,
+            "message": {
+                "from": {"id": sender, "first_name": "Mira"},
+                "chat": {"id": sender, "type": kind},
+                "date": self.time - age,
+                "text": text,
+            },
+        }
 
 
 class FakeClock:

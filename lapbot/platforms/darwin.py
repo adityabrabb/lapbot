@@ -33,6 +33,12 @@ class DarwinPlatform(Platform):
     def foreground_app(self) -> str | None:
         return run(["osascript", "-e", _FRONTMOST], timeout=5.0) or None
 
+    def advice(self) -> str | None:
+        return (
+            "macOS will ask whether Python may control System Events. "
+            "Allow it, or /shutdown cannot work."
+        )
+
     def shutdown(self) -> None:
         # Via System Events so it doesn't need sudo — same as picking the
         # Apple menu item.

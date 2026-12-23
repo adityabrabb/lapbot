@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
-from lapbot.platforms import UnsupportedPlatform, detect
+from lapbot import platforms
+from lapbot.platforms import UnsupportedPlatform, detect, linux
 from lapbot.platforms.darwin import DarwinPlatform
-from lapbot.platforms.linux import _focused_pid, _LogindIdle
+from lapbot.platforms.linux import LinuxPlatform, _focused_pid, _LogindIdle
 
 
 def test_detect_refuses_platforms_it_does_not_know(monkeypatch):
@@ -59,3 +62,40 @@ def test_macos_idle_is_nanoseconds():
 
 def test_macos_idle_missing_field_is_unknown():
     assert DarwinPlatform.parse_idle("nothing useful here") is None
+
+
+def test_a_practice_platform_cannot_power_off(monkeypatch):
+    calls = []
+
+    class Real(platforms.Platform):
+        def shutdown(self):
+            calls.append("off")
+
+    monkeypatch.setattr(platforms, "_pick", Real)
+    detect(practice=True).shutdown()
+    assert calls == []
+
+
+def test_linux_hears_about_a_desktop_that_came_up_later(monkeypatch):
+    """At login the service is there first, and picks the coarse backend."""
+    for name in linux.SESSION_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    # What monkeypatch did not see being set, it would not take back.
+    monkeypatch.setattr(os, "environ", dict(os.environ))
+    built = []
+    monkeypatch.setattr(
+        linux, "_build_idle_backend", lambda: built.append(1) or f"backend {len(built)}"
+    )
+    said = "PATH=/usr/bin\nHOME=/home/mira\n"
+    monkeypatch.setattr(linux, "run", lambda *_args, **_more: said)
+
+    laptop = LinuxPlatform()
+    laptop.refresh()
+    assert len(built) == 1
+
+    said += "WAYLAND_DISPLAY=wayland-0\nXDG_CURRENT_DESKTOP=sway\nLD_PRELOAD=evil.so\n"
+    laptop.refresh()
+    laptop.refresh()
+    assert len(built) == 2
+    assert os.environ["WAYLAND_DISPLAY"] == "wayland-0"
+    assert "LD_PRELOAD" not in os.environ

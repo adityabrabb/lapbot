@@ -1,0 +1,2 @@
+# The same line endings everywhere, or install.sh breaks on Linux.
+* text=auto eol=lf
