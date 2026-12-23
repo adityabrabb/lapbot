@@ -28,8 +28,8 @@ MAC_PREFIX = "com.github.adityabrabb."
 # For Windows and macOS. On Linux the journal keeps the log.
 LOG_TO_FILE = "--background"
 
-# How we are started: as `lapbot`, with `-m lapbot`, or with agent.py.
-OUR_NAMES = {"lapbot", "agent"}
+# How we are started: as `lapbot`, or with `-m lapbot`.
+OUR_NAMES = {"lapbot"}
 
 COMMAND_TIMEOUT = 30.0
 START_TIMEOUT = 20.0

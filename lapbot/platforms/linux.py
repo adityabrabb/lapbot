@@ -12,7 +12,7 @@ tries a chain of backends at startup and keeps the first that works:
     logind        -> anything with systemd, coarse (whole-session idle hint)
     none          -> we say so, and the agent stops reporting "idle"
 
-`python agent.py --probe` prints which one won.
+`lapbot --probe` prints which one won.
 """
 
 from __future__ import annotations

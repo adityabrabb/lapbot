@@ -7,13 +7,13 @@ import dataclasses
 import pytest
 from conftest import FakeClock, FakePlatform, FakeTelegram
 
-from lapbot.direct import (
+from lapbot.bot import (
     BAD_TOKEN_PAUSE,
     LONG_POLL,
     LONGEST_PAUSE,
     STALE_AFTER,
     STILL_ON_AFTER,
-    DirectAgent,
+    Bot,
 )
 from lapbot.probes import StatusProbe
 from lapbot.telegram import BATCH, TelegramError
@@ -39,7 +39,7 @@ class Bench:
             battery=lambda: (34, True),
             clock=self.clock,
         )
-        self.agent = DirectAgent(
+        self.agent = Bot(
             self.config, self.platform, self.telegram, probe,
             clock=self.clock, sleep=self.wait,
         )
@@ -327,7 +327,7 @@ def test_every_message_is_asked_for_once(bench):
     ],
 )
 def test_pauses_after_trouble(trouble, failures, pause):
-    assert DirectAgent._pause(trouble, failures) == pause
+    assert Bot._pause(trouble, failures) == pause
 
 
 def test_the_loop_survives_trouble_and_reports_it_once(bench, caplog):

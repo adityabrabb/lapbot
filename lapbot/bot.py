@@ -75,7 +75,7 @@ def explain(exc: Exception) -> str:
     return str(exc) or type(exc).__name__
 
 
-class DirectAgent:
+class Bot:
     def __init__(
         self,
         config: Config,

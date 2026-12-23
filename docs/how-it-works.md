@@ -100,7 +100,7 @@ flowchart TD
 
 ```
 $ lapbot --probe
-lapbot 0.3.0
+lapbot 2.0.0
 platform      : linux (COSMIC/wayland, idle: evdev)
 idle seconds  : 0.0
 foreground    : unavailable
@@ -155,14 +155,12 @@ knows how long the keyboard has been quiet.
 lapbot/
 ├── cli.py           the `lapbot` command
 ├── wizard.py        the setup: a bot, a phone, a place at login
-├── direct.py        the loop, and the countdown
+├── bot.py           the loop, and the countdown
 ├── telegram.py      the few calls to Telegram
 ├── background.py    starting at login, on three systems
 ├── home.py          ~/.lapbot, and the lock against a second copy
 ├── qr.py            the code on the screen
 ├── config.py        reading the settings
 ├── probes.py        what the laptop is doing, as one line of text
-├── agent.py         the loop of the relay
-├── store.py         the relay's row in Supabase
 └── platforms/       the questions every system answers in its own way
 ```

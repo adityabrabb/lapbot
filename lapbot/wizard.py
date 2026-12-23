@@ -13,8 +13,8 @@ import time
 from urllib.parse import urlparse
 
 from . import __version__, background, home, qr
+from .bot import COMMANDS, explain, help_text
 from .config import Config
-from .direct import COMMANDS, explain, help_text
 from .platforms import detect
 from .telegram import OFFICIAL_API, Telegram, TelegramError
 

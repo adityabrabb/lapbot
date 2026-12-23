@@ -49,9 +49,7 @@ def normalise_process(name: str) -> str:
 def load_dotenv(path: str | os.PathLike[str] = ".env") -> None:
     """Read KEY=VALUE lines into os.environ. Existing vars always win.
 
-    Deliberately not python-dotenv: the agent runs on machines where the only
-    thing installed is whatever `pip install -r requirements.txt` pulled in,
-    and this is a dozen lines.
+    Not python-dotenv, because this is a dozen lines.
     """
     p = Path(path)
     if not p.is_file():
@@ -91,26 +89,19 @@ def _env_list(key: str, default: tuple[str, ...]) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class Config:
-    # The normal way: a bot token, and the one Telegram account it obeys.
+    # The bot, and the one Telegram account it obeys.
     bot_token: str = ""
     owner_id: int = 0
     bot_name: str = ""
     telegram_api: str = OFFICIAL_API
 
-    # The relay: a Supabase table, with n8n talking to Telegram. It can still
-    # answer while the laptop is off. See relay/README.md.
-    supabase_url: str = ""
-    supabase_key: str = ""
-    table: str = "laptop_control"
-    row_id: int = 1
     device_name: str = field(default_factory=socket.gethostname)
 
-    poll_interval: float = 15.0
     idle_threshold: float = 300.0
     download_threshold_kbps: float = 500.0
 
     # How long between "/shutdown" arriving and the machine actually going
-    # down. The agent keeps polling during this window, so /cancel calls it off.
+    # down. The bot keeps listening during this window, so /cancel calls it off.
     shutdown_grace: float = 30.0
 
     render_processes: tuple[str, ...] = DEFAULT_RENDER_PROCESSES
@@ -120,40 +111,21 @@ class Config:
     # A practice run does everything except the last step.
     practice: bool = False
 
-    @property
-    def direct(self) -> bool:
-        """Whether this laptop talks to Telegram itself, without the relay."""
-        return bool(self.bot_token)
-
-    @property
-    def rest_url(self) -> str:
-        return f"{self.supabase_url}/rest/v1/{self.table}"
-
-    @property
-    def row_filter(self) -> str:
-        return f"id=eq.{self.row_id}"
-
     @classmethod
     def from_env(cls, *, need_account: bool = True) -> Config:
         """Read everything. `need_account=False` is for looking at the machine
         only, which works without a bot."""
         token = _env_text("LAPBOT_TOKEN")
         owner = _env_text("LAPBOT_OWNER")
-        url = _env_text("SUPABASE_URL").rstrip("/")
-        key = _env_text("SUPABASE_SERVICE_KEY")
         if need_account:
-            _check_account(token, owner, url, key)
+            _check_account(token, owner)
 
         return cls(
             bot_token=token,
             owner_id=int(owner) if owner.isdigit() else 0,
             bot_name=_env_text("LAPBOT_NAME"),
             telegram_api=_env_text("TELEGRAM_API_URL") or OFFICIAL_API,
-            supabase_url=url,
-            supabase_key=key,
-            table=_env_text("SUPABASE_TABLE") or "laptop_control",
             device_name=_env_text("DEVICE_NAME") or socket.gethostname(),
-            poll_interval=_env_float("POLL_INTERVAL", 15.0),
             idle_threshold=_env_float("IDLE_THRESHOLD_SECONDS", 300.0),
             download_threshold_kbps=_env_float("DOWNLOAD_THRESHOLD_KBPS", 500.0),
             shutdown_grace=_env_float("SHUTDOWN_GRACE_SECONDS", 30.0),
@@ -164,29 +136,12 @@ class Config:
         )
 
 
-def _check_account(token: str, owner: str, url: str, key: str) -> None:
-    """Raise unless there is a complete bot, or a complete relay."""
-    if token:
-        if not owner.isdigit():
-            raise ConfigError(
-                "there is a bot token but no owner. Run `lapbot setup` to "
-                "connect your phone."
-            )
-        return
-    missing = [
-        name
-        for name, value in (("SUPABASE_URL", url), ("SUPABASE_SERVICE_KEY", key))
-        if not value
-    ]
-    if len(missing) == 2:
-        raise NotSetUp(
-            "lapbot is not set up yet. Run `lapbot setup`. (Using the relay? Then "
-            f"{' and '.join(missing)} are missing, see .env.example.)"
-        )
-    if missing:
+def _check_account(token: str, owner: str) -> None:
+    """Raise unless there is a bot, and somebody it obeys."""
+    if not token:
+        raise NotSetUp("lapbot is not set up yet. Run `lapbot setup`.")
+    if not owner.isdigit():
         raise ConfigError(
-            f"missing {missing[0]}. The relay needs both SUPABASE_URL and "
-            "SUPABASE_SERVICE_KEY, see .env.example."
+            "there is a bot token but no owner. Run `lapbot setup` to "
+            "connect your phone."
         )
-    if not url.startswith(("http://", "https://")):
-        raise ConfigError(f"SUPABASE_URL must start with https://, got {url!r}")

@@ -63,8 +63,7 @@ On the laptop itself there is a `lapbot` command:
 
 - **While the laptop is off or asleep, nobody answers.** A `/shutdown` that it hears
   more than a minute late is not carried out, so it never turns itself off in the
-  morning because of last night. If you want an answer even then, something else has to
-  stay on: that is [the relay](relay/README.md).
+  morning because of last night.
 - **Unsaved work.** On Windows and macOS a program with unsaved work can hold up the
   shutdown, and lapbot tells you when that happens. Linux powers off without asking.
 - **Two laptops need two bots.** Telegram gives each message to one of them only.
@@ -86,6 +85,12 @@ uv tool uninstall lapbot
 ```
 
 Then send `/deletebot` to @BotFather.
+
+## Versions
+
+- **v2** is this one. It runs on the laptop alone.
+- **[v1](https://github.com/adityabrabb/lapbot/tree/v1)** is the first one. It needs
+  n8n and Supabase, and can answer even while the laptop is off.
 
 ## Work on it
 

@@ -6,19 +6,16 @@ import argparse
 import logging
 import logging.handlers
 import os
-import signal
 import sys
 import threading
 import time
 from pathlib import Path
 
 from . import __version__, background, home, wizard
-from .agent import Agent
+from .bot import Bot
 from .config import Config, ConfigError, NotSetUp, load_dotenv
-from .direct import DirectAgent
 from .platforms import UnsupportedPlatform, detect
 from .probes import StatusProbe
-from .store import SupabaseStore
 from .telegram import Telegram
 
 LOG_BYTES = 200_000
@@ -160,27 +157,17 @@ def _run(config: Config, args: argparse.Namespace) -> int:
     _set_up_logging(config.log_level, to_file=args.background)
     platform = detect(config.practice)
     probe = StatusProbe(config, platform)
-    if config.direct:
-        telegram = Telegram(config.bot_token, config.telegram_api)
-        agent = DirectAgent(config, platform, telegram, probe)
-        if args.once:
-            agent.tick()
-            return 0
-        return _wait_for(agent)
-
-    relay = Agent(config, platform, SupabaseStore(config), probe)
+    bot = Bot(config, platform, Telegram(config.bot_token, config.telegram_api), probe)
     if args.once:
-        relay.tick()
+        bot.tick()
         return 0
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, relay.request_stop)
-    return relay.run()
+    return _wait_for(bot)
 
 
-def _wait_for(agent: DirectAgent) -> int:
-    """Run the agent on a thread of its own. Windows holds back Ctrl+C for as
+def _wait_for(bot: Bot) -> int:
+    """Run the bot on a thread of its own. Windows holds back Ctrl+C for as
     long as the line to Telegram is open, which would be half a minute."""
-    worker = threading.Thread(target=agent.run, name="lapbot", daemon=True)
+    worker = threading.Thread(target=bot.run, name="lapbot", daemon=True)
     worker.start()
     while worker.is_alive():
         worker.join(0.5)

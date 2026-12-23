@@ -1,6 +1,0 @@
-# Kept for `pip install -r requirements.txt`. The real source of truth is
-# pyproject.toml — `pip install -e .` gives you the same thing plus the
-# `lapbot` command.
-requests>=2.28
-psutil>=5.9
-segno>=1.5

@@ -8,7 +8,6 @@ import pytest
 
 from lapbot.config import Config
 from lapbot.platforms import Platform
-from lapbot.probes import Status
 from lapbot.telegram import TelegramError
 
 
@@ -33,10 +32,7 @@ def own_folder(tmp_path, monkeypatch):
 @pytest.fixture
 def cfg() -> Config:
     return Config(
-        supabase_url="https://example.supabase.co",
-        supabase_key="test-key",
         device_name="test-laptop",
-        poll_interval=15.0,
         idle_threshold=300.0,
         download_threshold_kbps=500.0,
         shutdown_grace=30.0,
@@ -61,27 +57,6 @@ class FakePlatform(Platform):
 
     def shutdown(self) -> None:
         self.shutdown_calls += 1
-
-
-class FakeStore:
-    def __init__(self, shutdown_requested: bool = False):
-        self.flag = shutdown_requested
-        self.pushed: list[Status] = []
-        self.cleared = 0
-        self.fail_next = False
-
-    def push_status(self, status: Status, platform_name: str) -> None:
-        if self.fail_next:
-            self.fail_next = False
-            raise RuntimeError("supabase is having a moment")
-        self.pushed.append(status)
-
-    def shutdown_requested(self) -> bool:
-        return self.flag
-
-    def clear_shutdown(self) -> None:
-        self.cleared += 1
-        self.flag = False
 
 
 class FakeTelegram:
